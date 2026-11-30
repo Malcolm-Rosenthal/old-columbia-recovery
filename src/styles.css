@@ -358,3 +358,4 @@ td.verdictRO.silent { color: var(--ink-soft); font-weight: 400; }
 .speedRow { display: inline-flex; gap: 8px; vertical-align: middle; }
 .speedRow .segBtn { min-height: 34px; }
 .footNoteDemo { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
+.finale .lines path.fine { stroke-width: 3.5; }

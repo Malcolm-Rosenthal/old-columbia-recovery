@@ -35,53 +35,73 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, t(ms)));
 /* ---- the creature ----------------------------------------------------------
    An original design: four stubby horns, big round worried eyes, a lumpy
    brow, a round maw of mismatched fangs, and a neck with no end of chins.
-   Coordinates are in a 600 × 640 box; the mouth's centre is at (300, 385). */
+   Coordinates are in a 600 × 640 box; the mouth's centre is at (300, 412). */
 
 const BACK_PATHS = [
-  // head dome, lumpy on top
-  'M150 335 C138 265 160 205 205 182 C222 160 248 150 268 158 C282 146 318 146 332 158 C352 150 378 160 395 182 C440 205 462 265 450 335',
-  // horns: outer left, inner left, inner right, outer right
-  'M182 210 C150 182 140 138 150 104 C164 146 186 168 214 184',
-  'M246 160 C238 132 242 108 258 88 C258 116 264 140 276 152',
-  'M324 152 C336 140 342 116 342 88 C358 108 362 132 354 160',
-  'M386 184 C414 168 436 146 450 104 C460 138 450 182 418 210',
+  // Paths starting with "~" are fine detail, drawn thinner.
+  // head: a lumpy dome that bulges into jowls
+  'M128 360 C112 300 126 250 160 222 C170 196 196 176 222 172 C232 152 256 144 276 152 C290 140 316 140 330 152 C350 144 374 152 382 172 C410 176 432 196 440 222 C474 250 488 300 472 360',
+  // horns, with ridges: tall outer left, inner left, small inner right, outer right
+  'M168 236 C132 200 120 140 140 92 C150 150 178 186 208 204',
+  '~M146 168 c8 4 16 4 22 0', '~M156 194 c8 4 16 3 22 -2',
+  'M236 168 C226 136 232 104 254 80 C252 112 258 140 272 156',
+  '~M240 132 c6 3 12 3 18 0',
+  'M330 154 C342 134 346 112 344 94 C360 112 362 138 354 164',
+  'M394 202 C424 184 448 156 456 112 C470 152 462 200 434 232',
+  '~M452 152 c-8 4 -16 4 -22 0', '~M444 180 c-8 4 -16 3 -22 -2',
   // brow lumps and wrinkles
-  'M226 200 C238 190 254 190 262 198', 'M338 198 C346 190 362 190 374 200',
-  'M284 182 C294 176 306 176 316 182', 'M278 206 C292 200 308 200 322 206',
-  // eyes and pupils
-  'M230 255 m-42 0 a42 42 0 1 0 84 0 a42 42 0 1 0 -84 0',
-  'M370 255 m-42 0 a42 42 0 1 0 84 0 a42 42 0 1 0 -84 0',
-  'M222 262 m-12 0 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0',
-  'M362 262 m-12 0 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0',
-  // bags under the eyes
-  'M196 296 C214 308 246 308 262 296', 'M338 296 C354 308 386 308 404 296',
-  // nostrils
-  'M282 300 c-8 2 -10 12 -2 14', 'M318 300 c8 2 10 12 2 14',
-  // upper lip
-  'M172 338 C220 318 380 318 428 338',
-  // upper teeth: big fangs and little ones
-  'M204 333 L214 384 L226 328', 'M366 328 L382 384 L394 333',
-  'M240 325 L248 352 L258 323', 'M272 322 L278 344 L286 321',
-  'M314 321 L322 344 L328 322', 'M342 323 L352 352 L360 325',
-  // shoulders and spikes
-  'M150 335 C130 392 112 430 78 462 C46 494 30 560 26 630',
-  'M450 335 C470 392 488 430 522 462 C554 494 570 560 574 630',
-  'M84 456 L70 420 L104 440', 'M516 456 L530 420 L496 440',
-  'M60 520 L36 500 L66 498', 'M540 520 L564 500 L534 498',
-  // neck rolls below the jaw
-  'M182 548 C240 572 360 572 418 548', 'M168 590 C236 618 364 618 432 590',
+  '~M214 196 c8 -10 22 -10 28 0', '~M250 178 c6 -8 18 -8 24 0', '~M296 172 c6 -8 18 -8 24 0',
+  '~M336 180 c6 -8 18 -8 24 0', '~M362 198 c8 -10 22 -10 28 0',
+  '~M262 206 C280 198 320 198 338 206', '~M276 222 C290 216 310 216 324 222', '~M290 236 c6 -3 14 -3 20 0',
+  // heavy lids, eyes, wonky pupils with a glint
+  'M178 258 C182 212 278 212 282 258', 'M318 258 C322 212 418 212 422 258',
+  'M230 262 m-44 0 a44 44 0 1 0 88 0 a44 44 0 1 0 -88 0',
+  'M370 262 m-44 0 a44 44 0 1 0 88 0 a44 44 0 1 0 -88 0',
+  'M218 254 m-13 0 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0',
+  'M384 272 m-11 0 a11 11 0 1 0 22 0 a11 11 0 1 0 -22 0',
+  '~M213 249 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0', '~M380 267 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0',
+  // bags under the eyes, nostrils, cheek folds
+  '~M190 306 C210 320 250 320 270 306', '~M200 320 C218 330 244 330 262 322',
+  '~M330 306 C350 320 390 320 410 306', '~M338 322 C356 330 382 330 400 320',
+  'M284 300 c-12 0 -14 14 -4 18 c4 2 8 0 8 -4', 'M316 300 c12 0 14 14 4 18 c-4 2 -8 0 -8 -4',
+  '~M150 328 C160 352 162 380 150 410', '~M450 328 C440 352 438 380 450 410',
+  '~M168 300 C176 312 178 326 174 338', '~M432 300 C424 312 422 326 426 338',
+  // upper lip, doubled
+  'M170 344 C220 318 380 318 430 344', '~M182 356 C226 336 374 336 418 356',
+  // upper teeth: two fangs and a jumble of small ones
+  'M198 352 L212 414 L228 348', 'M372 348 L388 414 L402 352',
+  'M236 346 L240 368 L252 368 L254 343', 'M262 341 L266 360 L278 361 L279 339',
+  'M288 339 L291 363 L304 363 L306 339', 'M314 340 L322 362 L330 341',
+  'M338 342 L340 362 L352 362 L355 345',
+  // shoulders, spikes and skin texture
+  'M128 360 C112 420 92 450 60 478 C30 506 18 570 16 636',
+  'M472 360 C488 420 508 450 540 478 C570 506 582 570 584 636',
+  'M70 472 L52 432 L94 456', 'M530 472 L548 432 L506 456',
+  'M40 540 L14 518 L46 512', 'M560 540 L586 518 L554 512',
+  '~M74 562 c6 -8 6 -18 0 -24', '~M526 562 c-6 -8 -6 -18 0 -24',
+  '~M102 604 c-4 -10 -2 -20 6 -26', '~M498 604 c4 -10 2 -20 -6 -26',
+  '~M118 500 c4 6 10 8 16 6', '~M482 500 c-4 6 -10 8 -16 6',
+  // chins
+  'M200 510 C250 532 350 532 400 510', '~M222 534 C262 550 338 550 378 534', '~M290 514 c6 4 14 4 20 0',
+  // neck rolls (keep these last: the gulp ripples them)
+  '~M204 578 c12 6 26 8 40 8',
+  'M176 560 C240 588 360 588 424 560', 'M158 600 C232 632 368 632 442 600',
 ];
 
 const JAW_PATHS = [
-  // lower lip and chin
-  'M172 338 C160 430 222 470 300 472 C378 470 440 430 428 338',
-  // lower teeth
-  'M210 432 L222 392 L234 440', 'M366 440 L378 392 L390 432',
-  'M252 452 L260 424 L270 456', 'M330 456 L340 424 L348 452',
-  'M290 460 L300 438 L310 460',
-  // chins
-  'M206 494 C250 514 350 514 394 494', 'M224 520 C262 534 338 534 376 520',
+  // lower lip, doubled, and chin
+  'M170 344 C152 446 222 494 300 496 C378 494 448 446 430 344',
+  '~M184 356 C172 440 232 480 300 482 C368 480 428 440 416 356',
+  // lower teeth: fangs, small ones, a square one and a broken stub
+  'M212 450 L228 400 L244 460', 'M356 460 L372 400 L388 450',
+  'M258 472 L266 446 L276 476', 'M324 476 L334 446 L342 472',
+  'M286 480 L288 460 L302 460 L304 480', 'M246 466 L249 455 L257 455 L259 468',
 ];
+
+/** The jaw hinges at the corners of the mouth: shut, it is folded to this
+    fraction of its open height. */
+const SHUT = 0.2;
+const shut = (k = SHUT) => `scaleY(${k})`;
 
 function svgEl(paths: string[], extra?: (svg: SVGSVGElement) => void) {
   const svg = document.createElementNS(SVG, 'svg');
@@ -92,7 +112,9 @@ function svgEl(paths: string[], extra?: (svg: SVGSVGElement) => void) {
   g.setAttribute('class', 'lines');
   for (const d of paths) {
     const p = document.createElementNS(SVG, 'path');
-    p.setAttribute('d', d);
+    const fine = d.startsWith('~');
+    p.setAttribute('d', fine ? d.slice(1) : d);
+    if (fine) p.setAttribute('class', 'fine');
     g.append(p);
   }
   svg.append(g);
@@ -121,8 +143,8 @@ export async function runFinale(cards: ReportCard[], opts: { ignoreReducedMotion
   const back = svgEl(BACK_PATHS, (svg) => {
     // the dark of the open mouth, behind the cards
     const mouth = document.createElementNS(SVG, 'ellipse');
-    mouth.setAttribute('cx', '300'); mouth.setAttribute('cy', '400');
-    mouth.setAttribute('rx', '118'); mouth.setAttribute('ry', '72');
+    mouth.setAttribute('cx', '300'); mouth.setAttribute('cy', '412');
+    mouth.setAttribute('rx', '118'); mouth.setAttribute('ry', '74');
     mouth.setAttribute('class', 'maw');
     svg.append(mouth);
   });
@@ -145,7 +167,9 @@ export async function runFinale(cards: ReportCard[], opts: { ignoreReducedMotion
     p.style.strokeDasharray = `${len}`;
     p.style.strokeDashoffset = `${len}`;
   }
-  jaw.style.transform = 'translateY(-78px)';
+  jaw.style.transformBox = 'fill-box';
+  jaw.style.transformOrigin = '50% 0%';
+  jaw.style.transform = shut();
   maw.style.opacity = '0';
 
   // 1. Lights down.
@@ -180,7 +204,7 @@ export async function runFinale(cards: ReportCard[], opts: { ignoreReducedMotion
   // 3. The creature draws itself in while the cards collapse into a stack.
   const mon = monster.getBoundingClientRect();
   const scale = mon.width / 600;
-  const mouthX = mon.left + 300 * scale, mouthY = mon.top + 395 * scale;
+  const mouthX = mon.left + 300 * scale, mouthY = mon.top + 412 * scale;
   const stackX = W / 2 - cw / 2, stackY = Math.max(16, mon.top - ch * 0.9);
 
   allPaths.forEach((p, i) => {
@@ -199,7 +223,7 @@ export async function runFinale(cards: ReportCard[], opts: { ignoreReducedMotion
 
   // 4. The jaw drops.
   maw.animate([{ opacity: 0 }, { opacity: 1 }], { duration: t(300), fill: 'forwards' });
-  await jaw.animate([{ transform: 'translateY(-78px)' }, { transform: 'translateY(6px)', offset: 0.8 }, { transform: 'translateY(0)' }],
+  await jaw.animate([{ transform: shut() }, { transform: 'scaleY(1.06)', offset: 0.8 }, { transform: 'scaleY(1)' }],
     { duration: t(520), easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'forwards' }).finished;
   await wait(220);
 
@@ -214,7 +238,7 @@ export async function runFinale(cards: ReportCard[], opts: { ignoreReducedMotion
 
   // 6. Snap. Shudder. Gulp.
   maw.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t(160), fill: 'forwards' });
-  await jaw.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-82px)', offset: 0.7 }, { transform: 'translateY(-78px)' }],
+  await jaw.animate([{ transform: 'scaleY(1)' }, { transform: shut(SHUT - 0.06), offset: 0.7 }, { transform: shut() }],
     { duration: t(220), easing: 'cubic-bezier(.6,0,.9,.6)', fill: 'forwards' }).finished;
   // Shake the two SVGs, not their box: a transform on the box would make it
   // its own layer, and the cards could no longer pass between back and front.
