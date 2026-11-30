@@ -26,7 +26,11 @@ export interface ReportCard {
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Playback speed, for the demo page: 0.5 plays at half speed. */
+let speed = 1;
+export function setFinaleSpeed(s: number) { speed = s; }
+const t = (ms: number) => ms / speed;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, t(ms)));
 
 /* ---- the creature ----------------------------------------------------------
    An original design: four stubby horns, big round worried eyes, a lumpy
@@ -109,8 +113,8 @@ function cardEl(c: ReportCard) {
 
 /* ---- the sequence ------------------------------------------------------------ */
 
-export async function runFinale(cards: ReportCard[]): Promise<void> {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+export async function runFinale(cards: ReportCard[], opts: { ignoreReducedMotion?: boolean } = {}): Promise<void> {
+  if (!opts.ignoreReducedMotion && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const stage = h('div', { class: 'finale', role: 'presentation' });
   const monster = h('div', { class: 'monster' });
@@ -145,7 +149,7 @@ export async function runFinale(cards: ReportCard[]): Promise<void> {
   maw.style.opacity = '0';
 
   // 1. Lights down.
-  await stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: 'forwards' }).finished;
+  await stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: t(500), fill: 'forwards' }).finished;
 
   // 2. Cards lift off the trail and fan out across the top of the screen.
   const W = window.innerWidth, H = window.innerHeight;
@@ -170,7 +174,7 @@ export async function runFinale(cards: ReportCard[]): Promise<void> {
       { transform: start, opacity: 0 },
       { opacity: 1, offset: 0.25 },
       { transform: `translate(${f.x}px, ${f.y}px) scale(1) rotate(${f.r}deg)`, opacity: 1 },
-    ], { duration: 900, delay: i * 110, easing: 'cubic-bezier(.3,1.25,.5,1)', fill: 'forwards' }).finished;
+    ], { duration: t(900), delay: t(i * 110), easing: 'cubic-bezier(.3,1.25,.5,1)', fill: 'forwards' }).finished;
   }));
 
   // 3. The creature draws itself in while the cards collapse into a stack.
@@ -182,21 +186,21 @@ export async function runFinale(cards: ReportCard[]): Promise<void> {
   allPaths.forEach((p, i) => {
     const len = Number(p.dataset.len);
     p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }],
-      { duration: 900, delay: 80 + (i % 12) * 55, easing: 'ease-out', fill: 'forwards' });
+      { duration: t(900), delay: t(80 + (i % 12) * 55), easing: 'ease-out', fill: 'forwards' });
   });
 
   await Promise.all(els.map((el, i) =>
     el.animate([
       { transform: `translate(${fan[i].x}px, ${fan[i].y}px) scale(1) rotate(${fan[i].r}deg)` },
       { transform: `translate(${stackX + (i - 2) * 3}px, ${stackY + i * -3}px) scale(.62) rotate(${(i - 2) * 3}deg)` },
-    ], { duration: 650, delay: 500 + i * 60, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished,
+    ], { duration: t(650), delay: t(500 + i * 60), easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished,
   ));
   await wait(250);
 
   // 4. The jaw drops.
-  maw.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'forwards' });
+  maw.animate([{ opacity: 0 }, { opacity: 1 }], { duration: t(300), fill: 'forwards' });
   await jaw.animate([{ transform: 'translateY(-78px)' }, { transform: 'translateY(6px)', offset: 0.8 }, { transform: 'translateY(0)' }],
-    { duration: 520, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'forwards' }).finished;
+    { duration: t(520), easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'forwards' }).finished;
   await wait(220);
 
   // 5. In they go: down, smaller, behind the lower teeth.
@@ -205,25 +209,25 @@ export async function runFinale(cards: ReportCard[]): Promise<void> {
       { transform: `translate(${stackX + (i - 2) * 3}px, ${stackY + i * -3}px) scale(.62) rotate(${(i - 2) * 3}deg)`, opacity: 1 },
       { transform: `translate(${mouthX - cw / 2}px, ${mouthY - ch / 2 - 30 * scale}px) scale(.32) rotate(${(i - 2) * 8}deg)`, opacity: 1, offset: 0.7 },
       { transform: `translate(${mouthX - cw / 2}px, ${mouthY - ch / 2 + 60 * scale}px) scale(.14) rotate(${(i - 2) * 14}deg)`, opacity: 0 },
-    ], { duration: 760, delay: i * 70, easing: 'cubic-bezier(.55,0,.75,.4)', fill: 'forwards' }).finished,
+    ], { duration: t(760), delay: t(i * 70), easing: 'cubic-bezier(.55,0,.75,.4)', fill: 'forwards' }).finished,
   ));
 
   // 6. Snap. Shudder. Gulp.
-  maw.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
+  maw.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t(160), fill: 'forwards' });
   await jaw.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-82px)', offset: 0.7 }, { transform: 'translateY(-78px)' }],
-    { duration: 220, easing: 'cubic-bezier(.6,0,.9,.6)', fill: 'forwards' }).finished;
+    { duration: t(220), easing: 'cubic-bezier(.6,0,.9,.6)', fill: 'forwards' }).finished;
   // Shake the two SVGs, not their box: a transform on the box would make it
   // its own layer, and the cards could no longer pass between back and front.
   for (const svg of [back.svg, front.svg]) svg.animate([
     { transform: 'translateX(0)' }, { transform: 'translateX(-9px)' }, { transform: 'translateX(8px)' },
     { transform: 'translateX(-5px)' }, { transform: 'translateX(0)' },
-  ], { duration: 360 });
+  ], { duration: t(360)});
   const rolls = [...back.g.querySelectorAll('path')].slice(-2);
   rolls.forEach((r, i) => r.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(1.12)' }, { transform: 'scaleX(1)' }],
-    { duration: 420, delay: 380 + i * 150, easing: 'ease-in-out' }));
+    { duration: t(420), delay: t(380 + i * 150), easing: 'ease-in-out' }));
   await wait(1250);
 
   // 7. Lights up.
-  await stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }).finished;
+  await stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t(600), fill: 'forwards' }).finished;
   stage.remove();
 }
