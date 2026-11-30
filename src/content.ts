@@ -415,7 +415,6 @@ export const board = {
       answers: { volcanoes: ['doesnt'], fires: ['silent'], fossil: ['silent', 'fits'] },
     },
   ] as BoardRow[],
-  prompt: 'New evidence recovered. Update the suspect board.',
   closeButton: 'CLOSE THE CASE',
   needsAll: 'Fill in every cell on the board to close the case.',
   wrong: 'SOME VERDICTS DON’T MATCH THE EVIDENCE. CHECK THE OUTLINED CELLS.',

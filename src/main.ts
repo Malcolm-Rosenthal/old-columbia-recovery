@@ -163,7 +163,6 @@ function introCard() {
       intro.after.map((t) => h('p', {}, ...rich(t))),
     ),
     h('div', { class: 'cardFoot' },
-      h('span', { class: 'footNote' }, 'Figures you recover collect in the archive.'),
       h('button', {
         class: 'primary',
         onclick: () => {
@@ -218,10 +217,6 @@ function entryCard(entry: Entry) {
   const judged = rowsHere.every((r) => board.suspects.every((s) => state.cells[cellKey(r.id, s.id)]));
   const isLast = next === 'end';
   const foot = h('div', { class: 'cardFoot' },
-    h('span', { class: 'footNote' },
-      !restored ? 'Restored blocks lock in. Fix the rest and run it again.'
-        : rowsHere.length && !judged ? board.prompt
-          : 'New files were added to the archive.'),
     !restored
       ? h('button', { class: 'primary', onclick: () => runRecovery(entry) }, entry.button)
       : h('span', { class: 'footButtons' },
@@ -433,7 +428,7 @@ function zoom(id: string) {
   const box = h('div', { class: 'lightbox', role: 'dialog', 'aria-label': f.title, onclick: close },
     h('div', { class: 'lightboxInner' },
       f.src ? h('img', { src: f.src, alt: f.title }) : dataTable(isotopeTable.head, isotopeTable.rows),
-      h('div', { class: 'caption' }, f.title, h('span', { class: 'hint' }, 'click anywhere or press Esc to close')),
+      h('div', { class: 'caption' }, f.title),
     ),
   );
   document.addEventListener('keydown', onKey);
@@ -514,8 +509,10 @@ function boardTable(editable: boolean) {
           h('span', { class: 'evQ' }, r.question),
         );
         if (!r.answers) {
-          return h('tr', { class: `mc-${entry.color} statement` }, label,
-            h('td', { colspan: board.suspects.length, class: 'statementCell' }, 'Every suspect must match this.'));
+          // A statement row: nothing to judge, so the text spans the whole board.
+          label.colSpan = board.suspects.length + 1;
+          label.classList.add('statement');
+          return h('tr', { class: `mc-${entry.color}` }, label);
         }
         return h('tr', { class: `mc-${entry.color}` }, label,
           board.suspects.map((s) => {
@@ -559,7 +556,7 @@ function boardOverlay() {
       h('div', { class: 'cardFoot' },
         boardMessage
           ? h('span', { class: `boardMsg ${boardMessage.kind}`, role: 'status' }, boardMessage.text)
-          : h('span', { class: 'footNote' }, allRestored ? 'When every cell is filled in, close the case.' : 'Saved as you go. More evidence unlocks as you restore files.'),
+          : null,
         allRestored && !state.unlocked.includes('end')
           ? h('button', { class: 'primary', onclick: closeTheCase }, board.closeButton)
           : state.unlocked.includes('end')
@@ -579,7 +576,6 @@ function startBoot() {
     h('div', { class: 'bootInner' },
       boot.map((line, i) => h('p', { style: { animationDelay: `${i * 0.5}s` } }, line)),
       h('div', { class: 'bootBar' }, h('span', {})),
-      h('p', { class: 'bootSkip' }, 'click to skip'),
     ),
   );
   document.body.append(screenEl);
