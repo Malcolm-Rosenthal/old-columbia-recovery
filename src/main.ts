@@ -54,6 +54,8 @@ let feedback: { kind: 'ok' | 'err'; text: string } | null = null;
 let justUnlocked: string | null = null;
 let confirmingReset = false;
 let boardOpen = false;
+let reviewOpen = false;
+let justSubmitted = false;
 let boardMessage: { kind: 'ok' | 'err'; text: string } | null = null;
 
 const SCREENS = ['intro', ...entries.map((e) => e.id), 'end'];
@@ -74,6 +76,8 @@ function render() {
     ),
     statusBar(),
     boardOpen ? boardOverlay() : null,
+    state.current === 'end' && state.submitted && !reviewOpen ? submittedPopup() : null,
+    reviewOpen ? reviewOverlay() : null,
   ].filter((x): x is HTMLElement => !!x));
   const sheet = app.querySelector<HTMLElement>('.boardSheet');
   if (sheet) sheet.scrollTop = sheetScroll;
@@ -176,20 +180,8 @@ function introCard() {
   );
 }
 
-function entryCard(entry: Entry) {
-  const ids = Object.keys(entry.blanks);
-  const done = ids.filter((id) => state.locked[id]).length;
-  const restored = state.restored.includes(entry.id);
-
-  const progress = h('div', { class: 'progress' },
-    h('span', {}, `${done} OF ${ids.length} RESTORED`),
-    h('div', { class: 'pips', 'aria-hidden': 'true' },
-      ids.map((id) => h('span', {
-        class: `pip ${state.locked[id] ? 'ok' : state.results[id] === 'wrong' ? 'bad' : 'dmg'}`,
-      })),
-    ),
-  );
-
+/** An entry's text, chart and tables, with its blanks (filled in, once locked). */
+function entryBody(entry: Entry) {
   const body = h('div', { class: 'cardBody' });
   for (const block of entry.blocks) {
     if (block.type === 'p') {
@@ -211,6 +203,24 @@ function entryCard(entry: Entry) {
       body.append(dataTable(block.head, block.rows, entry));
     }
   }
+  return body;
+}
+
+function entryCard(entry: Entry) {
+  const ids = Object.keys(entry.blanks);
+  const done = ids.filter((id) => state.locked[id]).length;
+  const restored = state.restored.includes(entry.id);
+
+  const progress = h('div', { class: 'progress' },
+    h('span', {}, `${done} OF ${ids.length} RESTORED`),
+    h('div', { class: 'pips', 'aria-hidden': 'true' },
+      ids.map((id) => h('span', {
+        class: `pip ${state.locked[id] ? 'ok' : state.results[id] === 'wrong' ? 'bad' : 'dmg'}`,
+      })),
+    ),
+  );
+
+  const body = entryBody(entry);
 
   const next = SCREENS[SCREENS.indexOf(entry.id) + 1];
   const nextLabel = next === 'end' ? 'OPEN THE CASE FILE →' : `OPEN ${entryById(next)!.file.replace('.LOG', '')} →`;
@@ -245,10 +255,8 @@ function endCard() {
       h('ul', { class: 'findings' }, ending.findings.map((f) => h('li', {}, fill(f)))),
       ending.questions ? h('p', { class: 'questions' }, ending.questions) : null,
     ),
-    h('div', { class: 'cardFoot' },
-      state.submitted
-        ? h('button', { class: 'secondary', onclick: () => submitReport() }, 'WATCH IT AGAIN')
-        : h('button', { class: 'primary', onclick: () => submitReport() }, ending.submit),
+    state.submitted ? null : h('div', { class: 'cardFoot' },
+      h('button', { class: 'primary', onclick: () => submitReport() }, ending.submit),
     ),
   );
   if (state.submitted) card.append(h('div', { class: 'stamp received', 'aria-label': 'Report received' }, 'REPORT RECEIVED'));
@@ -257,7 +265,7 @@ function endCard() {
 
 let finaleRunning = false;
 async function submitReport() {
-  if (finaleRunning) return;
+  if (finaleRunning || state.submitted) return;
   finaleRunning = true;
   const v = (id: string) => (state.values[id] ?? '').trim() || '—';
   const chip = (key: string) => app.querySelector<HTMLElement>(`.trail .link[data-key="${key}"]`)?.getBoundingClientRect();
@@ -281,10 +289,13 @@ async function submitReport() {
   ];
   try { await runFinale(cards); } catch { /* an animation failed: still mark it sent */ }
   state.submitted = true;
+  justSubmitted = true;
   feedback = { kind: 'ok', text: ending.received };
   save();
   finaleRunning = false;
+  window.scrollTo({ top: 0 });
   render();
+  justSubmitted = false;
 }
 
 /* ---- running a recovery ------------------------------------------------------ */
@@ -608,6 +619,47 @@ function boardOverlay() {
   );
 }
 
+/* ---- after submitting --------------------------------------------------------- */
+
+function submittedPopup() {
+  return h('div', { class: 'submittedBackdrop' },
+    h('section', { class: `submittedMat mc-tan${justSubmitted ? ' fresh' : ''}`, role: 'dialog', 'aria-label': ending.submittedTitle },
+      h('span', { class: 'matTab' }, ending.submittedTab),
+      h('h1', {}, ending.submittedTitle),
+      h('p', {}, ending.submittedLine),
+      h('button', { class: 'primary', onclick: () => { reviewOpen = true; render(); } }, ending.reviewButton),
+    ),
+  );
+}
+
+function reviewOverlay() {
+  const fill = (t: string) => t.replace(/\{\{(\w+)\}\}/g, (_, id) => (state.values[id] ?? '—').trim() || '—');
+  const close = () => { reviewOpen = false; render(); };
+  return h('div', { class: 'boardBackdrop', onclick: (e: Event) => { if (e.target === e.currentTarget) close(); } },
+    h('section', { class: 'boardSheet card mc-tan reviewSheet', role: 'dialog', 'aria-label': 'Copy of final report' },
+      h('div', { class: 'cardHead' },
+        h('div', {},
+          h('div', { class: 'fileName' }, 'FINAL_REPORT.LOG · COPY'),
+          h('h1', {}, 'Copy of final report'),
+        ),
+        h('button', { class: 'mini', onclick: close, 'aria-label': 'Close the copy of the report' }, 'Close ✕'),
+      ),
+      entries.map((e) => h('section', { class: `reviewEntry mc-${e.color}` },
+        h('div', { class: 'reviewHead' },
+          h('span', { class: 'fileName' }, e.file), h('h2', {}, e.title)),
+        entryBody(e),
+      )),
+      h('section', { class: 'reviewEntry mc-tan' },
+        h('div', { class: 'reviewHead' }, h('span', { class: 'fileName' }, 'SUSPECTS.LOG'), h('h2', {}, 'Suspect board')),
+        h('div', { class: 'cardBody' },
+          boardTable(false),
+          h('ul', { class: 'findings' }, ending.findings.map((f) => h('li', {}, fill(f)))),
+        ),
+      ),
+    ),
+  );
+}
+
 /* ---- boot ------------------------------------------------------------------ */
 
 function startBoot() {
@@ -625,7 +677,8 @@ function startBoot() {
 
 // Escape closes the suspect board (the lightbox handles its own Escape).
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && boardOpen && !document.querySelector('.lightbox')) closeBoard();
+  if (e.key !== 'Escape' || document.querySelector('.lightbox')) return;
+  if (reviewOpen) { reviewOpen = false; render(); } else if (boardOpen) closeBoard();
 });
 
 startBoot();

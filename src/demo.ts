@@ -7,6 +7,7 @@
 import './styles.css';
 import { h } from './dom';
 import { runFinale, setFinaleSpeed, type ReportCard } from './finale';
+import { ending } from './content';
 
 const chips = [
   { key: 'e1', file: 'JOURNAL_ENTRY_1', color: 'slate' },
@@ -45,6 +46,16 @@ async function play() {
   const t0 = performance.now();
   await runFinale(sample.map((c, i) => ({ ...c, from: rect(origin[i]) })), { ignoreReducedMotion: true });
   status.textContent = `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s at ${speed}×.`;
+  // The "Report submitted" card, as students see it. Click outside it to close.
+  const pop = h('div', { class: 'submittedBackdrop', onclick: (e: Event) => { if (e.target === e.currentTarget) pop.remove(); } },
+    h('section', { class: 'submittedMat mc-tan fresh' },
+      h('span', { class: 'matTab' }, ending.submittedTab),
+      h('h1', {}, ending.submittedTitle),
+      h('p', {}, ending.submittedLine),
+      h('button', { class: 'primary', onclick: () => pop.remove() }, ending.reviewButton),
+    ),
+  );
+  document.body.append(pop);
   playing = false;
 }
 
@@ -74,7 +85,7 @@ document.getElementById('app')!.append(
           h('h1', {}, 'Final report: demo'),
         )),
         h('div', { class: 'cardBody', style: { lineHeight: '1.6' } },
-          h('p', {}, 'Plays only the "Submit final report" sequence, with sample cards, so it can be tuned without playing through the activity. The sequence lives in src/finale.ts.'),
+          h('p', {}, 'Plays only the "Submit final report" sequence, with sample cards, so it can be tuned without playing through the activity. The sequence lives in src/finale.ts. Click outside the Report submitted card to close it; its button here just closes it too.'),
           h('p', {}, h('strong', {}, 'Speed: '), h('span', { class: 'speedRow' }, speedButtons)),
           h('p', {}, status),
         ),

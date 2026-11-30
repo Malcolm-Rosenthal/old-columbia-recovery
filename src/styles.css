@@ -359,3 +359,24 @@ td.verdictRO.silent { color: var(--ink-soft); font-weight: 400; }
 .speedRow .segBtn { min-height: 34px; }
 .footNoteDemo { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
 .finale .lines path.fine { stroke-width: 3.5; }
+
+/* ---- after submitting: the "Report submitted" mat, and the review copy ------- */
+
+.submittedBackdrop { position: fixed; inset: 0; z-index: 35; background: color-mix(in srgb, var(--ink) 45%, transparent);
+  display: flex; align-items: center; justify-content: center; padding: 24px; }
+.submittedMat { position: relative; width: min(460px, 100%); background: var(--mat);
+  background-image: repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--ink) 6%, transparent) 14px 28px);
+  border: 2px solid var(--ink); border-radius: 8px; box-shadow: 5px 5px 0 var(--ink); padding: 30px 28px 26px; text-align: center; }
+.submittedMat.fresh { animation: matIn .6s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes matIn { from { transform: translateY(-40px) rotate(-3deg); opacity: 0; } }
+.submittedMat .matTab { position: absolute; top: 0; left: 18px; transform: translateY(-100%); background: var(--mat);
+  border: 2px solid var(--ink); border-bottom: none; border-radius: 6px 6px 0 0; padding: 4px 12px 3px;
+  font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+.submittedMat h1 { margin: 0 0 8px; font-size: 30px; }
+.submittedMat p { margin: 0 0 20px; font-size: 16px; line-height: 1.45; }
+
+.reviewSheet .reviewEntry { border-top: 2px solid var(--ink); }
+.reviewSheet .reviewHead { background: var(--mat); border-bottom: 2px dotted var(--ink); padding: 10px 24px; }
+.reviewSheet .reviewHead h2 { margin: 2px 0 0; font-size: 20px; }
+.reviewSheet .cardBody { line-height: 2.05; }
+.reviewSheet .chip { animation: none; }

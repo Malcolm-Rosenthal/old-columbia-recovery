@@ -437,6 +437,10 @@ export const ending = {
   ],
   submit: 'SUBMIT FINAL REPORT',
   received: 'FINAL REPORT RECEIVED BY THE DEPARTMENT OF DATA ARCHAEOLOGY.',
+  submittedTab: 'SECTOR 7 · RECEIVED',
+  submittedTitle: 'Report submitted',
+  submittedLine: 'The Department of Data Archaeology thanks you for your work. A copy has been kept on file.',
+  reviewButton: 'REVIEW COPY OF REPORT',
   // Shown as a closing prompt for discussion. Set to '' to hide it.
   questions: 'Was your research assistant right? If not, what is the alternative? And what evidence supports your conclusion?',
 };
