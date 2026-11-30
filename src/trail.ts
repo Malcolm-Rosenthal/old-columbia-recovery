@@ -48,6 +48,7 @@ export function renderTrail(steps: TrailStep[], current: string, go: (key: strin
       class: cls.join(' '),
       disabled: !s.unlocked,
       'aria-current': isHere ? 'step' : undefined,
+      'data-key': s.key,
       title: s.unlocked ? `${s.file} · ${s.title}` : `${s.file} · locked`,
       style: { viewTransitionName: `link-${s.key}` },
       onclick: () => { if (!isHere) go(s.key); },

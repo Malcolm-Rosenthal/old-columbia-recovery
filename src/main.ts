@@ -10,6 +10,7 @@
 import './styles.css';
 import { h, rich } from './dom';
 import { renderTrail, transition, type TrailStep } from './trail';
+import { runFinale, type ReportCard } from './finale';
 import { checkEntry, checkBoard, cellKey, type Result } from './check';
 import {
   boot, intro, messages, figures, isotopeTable, isotopeChart, entries, ending, board, verdictNames,
@@ -29,12 +30,13 @@ interface State {
   verdict: string;
   cells: Record<string, Verdict>;       // the suspect board
   boardResults: Record<string, Result>; // last 'close the case' check
+  submitted: boolean;                   // final report sent
 }
 
 const KEY = 'old-columbia-recovery-v1';
 const fresh = (): State => ({
   values: {}, locked: {}, results: {}, restored: [], unlocked: ['intro'],
-  current: 'intro', bootSeen: false, verdict: '', cells: {}, boardResults: {},
+  current: 'intro', bootSeen: false, verdict: '', cells: {}, boardResults: {}, submitted: false,
 });
 
 function load(): State {
@@ -236,14 +238,53 @@ function entryCard(entry: Entry) {
 
 function endCard() {
   const fill = (t: string) => t.replace(/\{\{(\w+)\}\}/g, (_, id) => (state.values[id] ?? '—').trim() || '—');
-  return cardShell(ending.color, ending.file, ending.title, null,
+  const card = cardShell(ending.color, ending.file, ending.title, null,
     h('div', { class: 'cardBody' },
       h('p', {}, ending.lead),
       boardTable(false),
       h('ul', { class: 'findings' }, ending.findings.map((f) => h('li', {}, fill(f)))),
       ending.questions ? h('p', { class: 'questions' }, ending.questions) : null,
     ),
+    h('div', { class: 'cardFoot' },
+      state.submitted
+        ? h('button', { class: 'secondary', onclick: () => submitReport() }, 'WATCH IT AGAIN')
+        : h('button', { class: 'primary', onclick: () => submitReport() }, ending.submit),
+    ),
   );
+  if (state.submitted) card.append(h('div', { class: 'stamp received', 'aria-label': 'Report received' }, 'REPORT RECEIVED'));
+  return card;
+}
+
+let finaleRunning = false;
+async function submitReport() {
+  if (finaleRunning) return;
+  finaleRunning = true;
+  const v = (id: string) => (state.values[id] ?? '').trim() || '—';
+  const chip = (key: string) => app.querySelector<HTMLElement>(`.trail .link[data-key="${key}"]`)?.getBoundingClientRect();
+  const color = (c: MatColor) => `var(--mc-${c})`;
+  const e = (id: string) => entryById(id)!;
+  const verdictWord = (sid: string) => (ruledOut(sid) ? 'ruled out' : 'fits the evidence');
+  const cards: ReportCard[] = [
+    { file: e('e1').file, title: e('e1').title, color: color(e('e1').color), from: chip('e1'),
+      lines: [`δ¹³C: ${v('e1_trend1')}`, `${v('e1_val1')}‰ → ${v('e1_val2')}‰`, `Δ¹⁴C: ${v('e1_trend2')}`] },
+    { file: e('e2').file, title: e('e2').title, color: color(e('e2').color), from: chip('e2'),
+      lines: [`Low δ¹³C: ${v('e2_p2_source_1')}, ${v('e2_p2_source_2')}`, `Least ¹⁴C: ${v('e2_c14_comparison')}`, `Source: ${v('e2_final_source')}`] },
+    { file: e('e3').file, title: e('e3').title, color: color(e('e3').color), from: chip('e3'),
+      lines: [`Then: ${v('e3_rate_paleo')} ppm/yr`, `Now: ${v('e3_rate_modern')} ppm/yr`, `${v('e3_times')}× faster`] },
+    { file: e('e4').file, title: e('e4').title, color: color(e('e4').color), from: chip('e4'),
+      lines: [`Pinatubo: ${v('e4_mass_pinatubo')} Gt`, `Needed: ${v('e4_eruptions')} a year`, `Actual: ~${v('e4_avg')} a year`] },
+    { file: 'SUSPECTS.LOG', title: 'Suspect board', color: color('tan'),
+      from: app.querySelector<HTMLElement>('.boardChip')?.getBoundingClientRect(),
+      lines: board.suspects.map((s) => `${s.name}: ${verdictWord(s.id)}`) },
+    { file: 'NOTES.LOG', title: 'In my own words', color: 'var(--paper)', from: chip('end'),
+      lines: [v('e1_text1'), v('e4_space')] },
+  ];
+  try { await runFinale(cards); } catch { /* an animation failed: still mark it sent */ }
+  state.submitted = true;
+  feedback = { kind: 'ok', text: ending.received };
+  save();
+  finaleRunning = false;
+  render();
 }
 
 /* ---- running a recovery ------------------------------------------------------ */

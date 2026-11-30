@@ -435,6 +435,8 @@ export const ending = {
     'CO₂ is rising {{e3_times}} times faster today than in the fastest stretch of the ice-core record.',
     'Matching fossil fuel emissions would take {{e4_eruptions}} Pinatubo-sized eruptions every year. The real average is about {{e4_avg}}.',
   ],
+  submit: 'SUBMIT FINAL REPORT',
+  received: 'FINAL REPORT RECEIVED BY THE DEPARTMENT OF DATA ARCHAEOLOGY.',
   // Shown as a closing prompt for discussion. Set to '' to hide it.
   questions: 'Was your research assistant right? If not, what is the alternative? And what evidence supports your conclusion?',
 };
