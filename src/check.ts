@@ -3,7 +3,7 @@
    tested on its own (test/check.test.ts).
    ========================================================================== */
 
-import type { Blank, Entry, Values } from './content';
+import type { Blank, BoardRow, Entry, Values, Verdict } from './content';
 
 /** Pull a number out of whatever a student typed: "−7.5 ‰", "~425 ppm",
     "54,036", "0.054 Gt". Returns undefined if there isn't one. */
@@ -83,6 +83,25 @@ export function checkEntry(entry: Entry, values: Values, locked: Record<string, 
       const dup = picked.filter((x) => x === p).length > 1;
       out[m] = wanted.includes(p) && !dup ? 'right' : 'wrong';
     });
+  }
+  return out;
+}
+
+/* ---- the suspect board ---------------------------------------------------- */
+
+export const cellKey = (row: string, suspect: string) => `${row}:${suspect}`;
+
+/** Check every cell in the given rows. A cell is right if its verdict is one
+    of that row's accepted answers for that suspect. */
+export function checkBoard(rows: BoardRow[], suspects: string[], cells: Record<string, Verdict>): Record<string, Result> {
+  const out: Record<string, Result> = {};
+  for (const row of rows) {
+    if (!row.answers) continue;
+    for (const s of suspects) {
+      const k = cellKey(row.id, s);
+      const v = cells[k];
+      out[k] = !v ? 'empty' : row.answers[s]?.includes(v) ? 'right' : 'wrong';
+    }
   }
   return out;
 }

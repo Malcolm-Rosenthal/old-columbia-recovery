@@ -3,8 +3,8 @@
    are most likely to make, and checks the verdicts. */
 
 import assert from 'node:assert/strict';
-import { checkEntry, readNumber } from '../src/check';
-import { entries, type Values } from '../src/content';
+import { checkEntry, checkBoard, cellKey, readNumber } from '../src/check';
+import { entries, board, type Values, type Verdict } from '../src/content';
 
 const e = (id: string) => entries.find((x) => x.id === id)!;
 const verdict = (id: string, values: Values) => checkEntry(e(id), values, {});
@@ -79,5 +79,26 @@ test('a wrong rate does not carry into "times faster"', () => {
 });
 test('average of zero is wrong', () => assert.equal(verdict('e4', { ...key.e4, e4_avg: '0' }).e4_avg, 'wrong'));
 test('peak of 4 as the average is wrong', () => assert.equal(verdict('e4', { ...key.e4, e4_avg: '4' }).e4_avg, 'wrong'));
+
+/* ---- the suspect board ---- */
+const suspects = board.suspects.map((s) => s.id);
+const keyCells: Record<string, Verdict> = {};
+for (const r of board.rows) for (const sp of suspects) if (r.answers) keyCells[cellKey(r.id, sp)] = r.answers[sp][0];
+test('board key passes', () => {
+  const r = checkBoard(board.rows, suspects, keyCells);
+  assert.ok(Object.values(r).every((v) => v === 'right'), JSON.stringify(r));
+});
+test('board: both answers accepted on the rate row', () => {
+  const r = checkBoard(board.rows, suspects, { ...keyCells, [cellKey('rate', 'volcanoes')]: 'silent' });
+  assert.equal(r[cellKey('rate', 'volcanoes')], 'right');
+});
+test('board: volcanoes fitting δ¹³C is wrong', () => {
+  const r = checkBoard(board.rows, suspects, { ...keyCells, [cellKey('d13c', 'volcanoes')]: 'fits' });
+  assert.equal(r[cellKey('d13c', 'volcanoes')], 'wrong');
+});
+test('board: statement row has no cells', () => {
+  const r = checkBoard(board.rows, suspects, keyCells);
+  assert.ok(!Object.keys(r).some((k) => k.startsWith('fingerprint')));
+});
 
 console.log(`${passed} checks passed${process.exitCode ? ', some FAILED' : ''}.`);

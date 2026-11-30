@@ -223,9 +223,6 @@ table.data td .chip { animation: none; }
 
 .findings { margin: 0 0 16px; padding-left: 22px; line-height: 1.7; }
 .questions { font-weight: 700; }
-.verdict { display: block; border: 2px solid var(--ink); border-radius: var(--r); padding: 5px; }
-.verdict textarea { display: block; width: 100%; border: none; border-radius: 3px; background: var(--paper);
-  padding: 10px 12px; font-size: 16px; line-height: 1.5; resize: vertical; }
 
 /* ---- status bar -------------------------------------------------------------- */
 
@@ -268,4 +265,72 @@ table.data td .chip { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---- the suspect board -------------------------------------------------------- */
+
+.boardChip { flex: none; position: relative; background: var(--mc-tan); border: 2px solid var(--ink); border-radius: var(--r);
+  box-shadow: 2px 2px 0 var(--ink); padding: 6px 12px; font-family: var(--mono); font-size: 11.5px; font-weight: 700;
+  letter-spacing: .08em; transition: transform .12s, box-shadow .12s; }
+.boardChip:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
+.boardChip .dot { position: absolute; top: -6px; right: -6px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--amber); border: 2px solid var(--ink); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.25); } }
+
+.footButtons { display: flex; flex-wrap: wrap; gap: 10px; }
+.secondary { background: var(--paper); border: 2px solid var(--ink); border-radius: var(--r); box-shadow: 3px 3px 0 var(--ink);
+  padding: 10px 16px; min-height: 44px; font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+.secondary:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+
+.boardBackdrop { position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--ink) 55%, transparent);
+  display: flex; justify-content: center; align-items: flex-start; padding: 70px 20px 20px; }
+.boardSheet { width: min(1100px, 100%); max-height: calc(100vh - 90px); overflow-y: auto; animation: sheetIn .25s ease-out both; }
+@keyframes sheetIn { from { transform: translateY(16px); opacity: 0; } }
+.boardSheet .cardBody { line-height: 1.6; }
+.boardMsg.err { background: var(--rust); color: var(--paper); border: 2px solid var(--ink); padding: 4px 10px;
+  font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+
+table.board { width: 100%; border-collapse: separate; border-spacing: 0; border: 2px solid var(--ink); border-radius: var(--r);
+  background: var(--paper-warm); font-size: 15px; line-height: 1.35; overflow: hidden; }
+table.board th, table.board td { border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 10px 12px; vertical-align: top; }
+table.board tr > *:last-child { border-right: none; }
+table.board tbody tr:last-child > * { border-bottom: none; }
+table.board thead th { background: var(--strip); font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-align: left; }
+table.board th.suspect { position: relative; font-family: var(--serif); font-size: 17px; letter-spacing: 0; min-width: 190px; }
+table.board th.suspect.out > span:first-child { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--ink-soft); }
+.outStamp { display: inline-block; margin-left: 10px; transform: rotate(-6deg); border: 2px solid var(--rust); color: var(--rust);
+  background: var(--paper); padding: 1px 6px; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .14em;
+  animation: stampIn .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+td.evidence { width: 32%; background: var(--mat); }
+td.evidence strong { display: block; margin: 2px 0 4px; }
+.evFile { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; color: var(--ink-soft); }
+.evQ { display: block; font-size: 14px; }
+.newTag { background: var(--amber); border: 2px solid var(--ink); padding: 0 6px; transform: skewX(-12deg);
+  font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--ink); }
+.statementCell { font-style: italic; color: var(--ink-soft); vertical-align: middle !important; }
+.lockedRow td { padding: 8px 12px; }
+.lockedLabel { display: inline-block; border: 2px solid var(--ink); border-radius: var(--r); padding: 3px; }
+.lockedLabel span { display: block; background: var(--paper-warm); padding: 3px 10px; font-family: var(--mono); font-size: 11px;
+  color: var(--ink-soft); border-radius: 3px; }
+
+.seg { display: flex; flex-direction: column; gap: 6px; }
+.segBtn { display: flex; align-items: center; gap: 8px; text-align: left; background: var(--paper); border: 2px solid var(--ink);
+  border-radius: var(--r); padding: 5px 10px; min-height: 36px; font-size: 14px; box-shadow: 2px 2px 0 var(--ink); }
+.segBtn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
+.segIcon { width: 18px; font-weight: 700; text-align: center; }
+.segBtn.on { transform: translate(1px, 1px); box-shadow: none; font-weight: 700; }
+.segBtn.fits.on { background: var(--mc-moss); }
+.segBtn.doesnt.on { background: var(--rust); color: var(--paper); }
+.segBtn.silent.on { background: var(--strip); }
+.verdictCell.wrong { outline: 3px solid var(--rust); outline-offset: -3px; background: #fbeae4; }
+td.verdictRO { font-weight: 700; vertical-align: middle; }
+td.verdictRO.fits { background: color-mix(in srgb, var(--mc-moss) 60%, var(--paper-warm)); }
+td.verdictRO.doesnt { background: var(--rust); color: var(--paper); }
+td.verdictRO.silent { color: var(--ink-soft); font-weight: 400; }
+.card .tableWrap:has(table.board) { margin: 4px 0 20px; }
+
+@media (max-width: 760px) {
+  .boardBackdrop { padding: 64px 8px 8px; }
+  table.board th.suspect { min-width: 150px; }
+  .segText { font-size: 12.5px; }
 }

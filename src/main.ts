@@ -10,10 +10,10 @@
 import './styles.css';
 import { h, rich } from './dom';
 import { renderTrail, transition, type TrailStep } from './trail';
-import { checkEntry, type Result } from './check';
+import { checkEntry, checkBoard, cellKey, type Result } from './check';
 import {
-  boot, intro, messages, figures, isotopeTable, isotopeChart, entries, ending,
-  type Blank, type Entry, type Values, type MatColor,
+  boot, intro, messages, figures, isotopeTable, isotopeChart, entries, ending, board, verdictNames,
+  type Blank, type Entry, type Values, type MatColor, type Verdict, type BoardRow,
 } from './content';
 
 /* ---- state ---------------------------------------------------------------- */
@@ -27,12 +27,14 @@ interface State {
   current: string;                   // 'intro' | entry id | 'end'
   bootSeen: boolean;
   verdict: string;
+  cells: Record<string, Verdict>;       // the suspect board
+  boardResults: Record<string, Result>; // last 'close the case' check
 }
 
 const KEY = 'old-columbia-recovery-v1';
 const fresh = (): State => ({
   values: {}, locked: {}, results: {}, restored: [], unlocked: ['intro'],
-  current: 'intro', bootSeen: false, verdict: '',
+  current: 'intro', bootSeen: false, verdict: '', cells: {}, boardResults: {},
 });
 
 function load(): State {
@@ -49,6 +51,8 @@ let state = load();
 let feedback: { kind: 'ok' | 'err'; text: string } | null = null;
 let justUnlocked: string | null = null;
 let confirmingReset = false;
+let boardOpen = false;
+let boardMessage: { kind: 'ok' | 'err'; text: string } | null = null;
 
 const SCREENS = ['intro', ...entries.map((e) => e.id), 'end'];
 const entryById = (id: string) => entries.find((e) => e.id === id);
@@ -58,14 +62,19 @@ const entryById = (id: string) => entries.find((e) => e.id === id);
 const app = document.getElementById('app')!;
 
 function render() {
-  app.replaceChildren(
+  const oldSheet = app.querySelector<HTMLElement>('.boardSheet');
+  const sheetScroll = oldSheet?.scrollTop ?? 0;
+  app.replaceChildren(...[
     bar(),
     h('div', { class: 'stage' },
       h('main', { class: 'desk' }, screen()),
       archive(),
     ),
     statusBar(),
-  );
+    boardOpen ? boardOverlay() : null,
+  ].filter((x): x is HTMLElement => !!x));
+  const sheet = app.querySelector<HTMLElement>('.boardSheet');
+  if (sheet) sheet.scrollTop = sheetScroll;
   justUnlocked = null;
   // Keep the file you're in visible when the chain is longer than the bar.
   app.querySelector('.trail .here')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -101,6 +110,11 @@ function bar() {
   return h('header', { class: 'bar' },
     h('span', { class: 'brand' }, h('span', {}, 'OLD COLUMBIA')),
     renderTrail(steps, state.current, go),
+    h('button', {
+      class: `boardChip${boardPending() ? ' pending' : ''}`,
+      onclick: () => openBoard(),
+      'aria-label': boardPending() ? 'Suspect board: new evidence to judge' : 'Suspect board',
+    }, h('span', {}, board.title), boardPending() ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : null),
     h('span', { class: 'server' }, `${messages.server} · ${messages.session}`),
   );
 }
@@ -200,13 +214,24 @@ function entryCard(entry: Entry) {
   const next = SCREENS[SCREENS.indexOf(entry.id) + 1];
   const nextLabel = next === 'end' ? 'OPEN THE CASE FILE →' : `OPEN ${entryById(next)!.file.replace('.LOG', '')} →`;
 
+  const rowsHere = board.rows.filter((r) => r.entry === entry.id && r.answers);
+  const judged = rowsHere.every((r) => board.suspects.every((s) => state.cells[cellKey(r.id, s.id)]));
+  const isLast = next === 'end';
   const foot = h('div', { class: 'cardFoot' },
     h('span', { class: 'footNote' },
-      restored ? 'New files were added to the archive.'
-        : 'Restored blocks lock in. Fix the rest and run it again.'),
-    restored
-      ? h('button', { class: 'primary', onclick: () => go(next) }, nextLabel)
-      : h('button', { class: 'primary', onclick: () => runRecovery(entry) }, entry.button),
+      !restored ? 'Restored blocks lock in. Fix the rest and run it again.'
+        : rowsHere.length && !judged ? board.prompt
+          : 'New files were added to the archive.'),
+    !restored
+      ? h('button', { class: 'primary', onclick: () => runRecovery(entry) }, entry.button)
+      : h('span', { class: 'footButtons' },
+          rowsHere.length || isLast
+            ? h('button', { class: judged && !isLast ? 'secondary' : 'primary', onclick: () => openBoard() }, 'UPDATE SUSPECT BOARD')
+            : null,
+          isLast
+            ? (state.unlocked.includes('end') ? h('button', { class: 'secondary', onclick: () => go('end') }, nextLabel) : null)
+            : h('button', { class: judged || !rowsHere.length ? 'primary' : 'secondary', onclick: () => go(next) }, nextLabel),
+        ),
   );
 
   const card = cardShell(entry.color, entry.file, entry.title, progress, body, foot);
@@ -219,6 +244,7 @@ function endCard() {
   return cardShell(ending.color, ending.file, ending.title, null,
     h('div', { class: 'cardBody' },
       h('p', {}, ending.lead),
+      boardTable(false),
       h('ul', { class: 'findings' }, ending.findings.map((f) => h('li', {}, fill(f)))),
       ending.questions ? h('p', { class: 'questions' }, ending.questions) : null,
     ),
@@ -236,8 +262,10 @@ function runRecovery(entry: Entry) {
   if (left === 0) {
     state.restored.push(entry.id);
     const next = SCREENS[SCREENS.indexOf(entry.id) + 1];
-    if (next && !state.unlocked.includes(next)) { state.unlocked.push(next); justUnlocked = next; }
-    feedback = { kind: 'ok', text: messages.success };
+    // The case file opens from the suspect board, not from the last entry.
+    if (next && next !== 'end' && !state.unlocked.includes(next)) { state.unlocked.push(next); justUnlocked = next; }
+    const newRows = board.rows.some((r) => r.entry === entry.id);
+    feedback = { kind: 'ok', text: newRows ? `${messages.success} NEW EVIDENCE FOR THE SUSPECT BOARD.` : messages.success };
     save();
     transition(render);
   } else {
@@ -412,6 +440,136 @@ function zoom(id: string) {
   document.body.append(box);
 }
 
+/* ---- the suspect board ------------------------------------------------------ */
+
+const rowOpen = (r: BoardRow) => state.restored.includes(r.entry);
+const judgedRows = () => board.rows.filter((r) => r.answers && rowOpen(r));
+
+function boardPending(): boolean {
+  return judgedRows().some((r) => board.suspects.some((s) => !state.cells[cellKey(r.id, s.id)]));
+}
+function boardComplete(): boolean {
+  return board.rows.every((r) => !r.answers || (rowOpen(r) && board.suspects.every((s) => state.cells[cellKey(r.id, s.id)])));
+}
+
+function openBoard() { boardOpen = true; boardMessage = null; render(); }
+function closeBoard() { boardOpen = false; render(); }
+
+function setCell(row: string, suspect: string, v: Verdict) {
+  const k = cellKey(row, suspect);
+  state.cells[k] = v;
+  delete state.boardResults[k];
+  boardMessage = null;
+  save();
+  render();
+}
+
+function closeTheCase() {
+  if (!boardComplete()) { boardMessage = { kind: 'err', text: board.needsAll }; render(); return; }
+  const results = checkBoard(board.rows, board.suspects.map((s) => s.id), state.cells);
+  state.boardResults = results;
+  if (Object.values(results).every((r) => r === 'right')) {
+    if (!state.unlocked.includes('end')) { state.unlocked.push('end'); justUnlocked = 'end'; }
+    boardOpen = false;
+    feedback = { kind: 'ok', text: 'CASE FILE UNLOCKED.' };
+    save();
+    go('end');
+  } else {
+    boardMessage = { kind: 'err', text: board.wrong };
+    save();
+    render();
+  }
+}
+
+/** A suspect is stamped out as soon as the student marks any evidence
+    against it. The stamp follows their choices, right or wrong. */
+const ruledOut = (suspect: string) =>
+  board.rows.some((r) => r.answers && rowOpen(r) && state.cells[cellKey(r.id, suspect)] === 'doesnt');
+
+function boardTable(editable: boolean) {
+  const icon: Record<Verdict, string> = { fits: '✓', doesnt: '✗', silent: '–' };
+  return h('div', { class: 'tableWrap' },
+    h('table', { class: 'board' },
+      h('thead', {}, h('tr', {},
+        h('th', { class: 'evidenceHead' }, 'Evidence'),
+        board.suspects.map((s) => h('th', { class: `suspect${ruledOut(s.id) ? ' out' : ''}` },
+          h('span', {}, s.name),
+          ruledOut(s.id) ? h('span', { class: 'outStamp' }, 'RULED OUT') : null,
+        )),
+      )),
+      h('tbody', {}, board.rows.map((r) => {
+        const open = rowOpen(r);
+        const entry = entryById(r.entry)!;
+        if (!open) {
+          return h('tr', { class: 'lockedRow' },
+            h('td', { colspan: board.suspects.length + 1 },
+              h('span', { class: 'lockedLabel dmg' }, h('span', {}, `LOCKED · RESTORE ${entry.file.replace('.LOG', '')}`)),
+            ),
+          );
+        }
+        const pending = r.answers && board.suspects.some((s) => !state.cells[cellKey(r.id, s.id)]);
+        const label = h('td', { class: 'evidence' },
+          h('span', { class: 'evFile' }, entry.file.replace('.LOG', ''), pending && editable ? h('span', { class: 'newTag' }, 'NEW') : null),
+          h('strong', {}, r.label),
+          h('span', { class: 'evQ' }, r.question),
+        );
+        if (!r.answers) {
+          return h('tr', { class: `mc-${entry.color} statement` }, label,
+            h('td', { colspan: board.suspects.length, class: 'statementCell' }, 'Every suspect must match this.'));
+        }
+        return h('tr', { class: `mc-${entry.color}` }, label,
+          board.suspects.map((s) => {
+            const k = cellKey(r.id, s.id);
+            const v = state.cells[k];
+            const wrong = state.boardResults[k] === 'wrong';
+            if (!editable) return h('td', { class: `verdictRO ${v ?? ''}` }, v ? `${icon[v]} ${verdictNames[v]}` : '');
+            return h('td', { class: `verdictCell${wrong ? ' wrong' : ''}` },
+              h('div', { class: 'seg', role: 'radiogroup', 'aria-label': `${s.name}: ${r.label}` },
+                (['fits', 'doesnt', 'silent'] as Verdict[]).map((opt) =>
+                  h('button', {
+                    class: `segBtn ${opt}${v === opt ? ' on' : ''}`,
+                    role: 'radio', 'aria-checked': v === opt ? 'true' : 'false',
+                    onclick: () => setCell(r.id, s.id, opt),
+                  }, h('span', { class: 'segIcon', 'aria-hidden': 'true' }, icon[opt]), h('span', { class: 'segText' }, verdictNames[opt])),
+                ),
+              ),
+            );
+          }),
+        );
+      })),
+    ),
+  );
+}
+
+function boardOverlay() {
+  const allRestored = entries.every((e) => state.restored.includes(e.id));
+  return h('div', { class: 'boardBackdrop', onclick: (e: Event) => { if (e.target === e.currentTarget) closeBoard(); } },
+    h('section', { class: 'boardSheet card mc-tan', role: 'dialog', 'aria-label': 'Suspect board' },
+      h('div', { class: 'cardHead' },
+        h('div', {},
+          h('div', { class: 'fileName' }, 'SUSPECTS.LOG · OPEN CASE'),
+          h('h1', {}, 'Suspect board'),
+        ),
+        h('button', { class: 'mini', onclick: closeBoard, 'aria-label': 'Close the suspect board' }, 'Close ✕'),
+      ),
+      h('div', { class: 'cardBody' },
+        h('p', {}, board.intro),
+        boardTable(true),
+      ),
+      h('div', { class: 'cardFoot' },
+        boardMessage
+          ? h('span', { class: `boardMsg ${boardMessage.kind}`, role: 'status' }, boardMessage.text)
+          : h('span', { class: 'footNote' }, allRestored ? 'When every cell is filled in, close the case.' : 'Saved as you go. More evidence unlocks as you restore files.'),
+        allRestored && !state.unlocked.includes('end')
+          ? h('button', { class: 'primary', onclick: closeTheCase }, board.closeButton)
+          : state.unlocked.includes('end')
+            ? h('button', { class: 'primary', onclick: () => { boardOpen = false; go('end'); } }, 'OPEN THE CASE FILE →')
+            : h('button', { class: 'primary', onclick: closeBoard }, 'BACK TO THE FILES'),
+      ),
+    ),
+  );
+}
+
 /* ---- boot ------------------------------------------------------------------ */
 
 function startBoot() {
@@ -427,5 +585,10 @@ function startBoot() {
   document.body.append(screenEl);
   const timer = setTimeout(skip, 2200);
 }
+
+// Escape closes the suspect board (the lightbox handles its own Escape).
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && boardOpen && !document.querySelector('.lightbox')) closeBoard();
+});
 
 startBoot();

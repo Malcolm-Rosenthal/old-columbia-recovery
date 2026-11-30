@@ -355,6 +355,72 @@ export const entries: Entry[] = [
   },
 ];
 
+/* ---- the suspect board -----------------------------------------------------
+   Columns are the suspects; rows are lines of evidence. A row unlocks when
+   its entry is restored. For each cell the student picks one of three
+   verdicts. `answers` lists the verdicts that count as right for each
+   suspect; give two where either is defensible (the rate row).
+   A row with no `answers` is a statement only, with no cells to fill.
+
+   PLACEHOLDER WORDING: the labels and questions below are drafts for Mal
+   to rewrite. */
+
+export type Verdict = 'fits' | 'doesnt' | 'silent';
+
+export const verdictNames: Record<Verdict, string> = {
+  fits: 'Fits',
+  doesnt: "Doesn't fit",
+  silent: "Doesn't tell us",
+};
+
+export interface BoardRow {
+  id: string;
+  entry: string;               // the entry that unlocks this row
+  label: string;
+  question: string;
+  answers?: Record<string, Verdict[]>;
+}
+
+export const board = {
+  title: 'SUSPECT BOARD',
+  intro: 'Three explanations are on the table. As you restore each file, judge every suspect against the new evidence: does it fit, does it not fit, or does this evidence not tell us either way?',
+  suspects: [
+    { id: 'volcanoes', name: 'Volcanoes' },
+    { id: 'fires', name: 'Forest fires' },
+    { id: 'fossil', name: 'Fossil fuels' },
+  ],
+  rows: [
+    {
+      id: 'fingerprint', entry: 'e1', label: 'The fingerprint',
+      question: 'Atmospheric δ¹³C and Δ¹⁴C are both falling. Whatever is adding the CO₂ must have less ¹³C and less ¹⁴C than the air. Every suspect has to match this description.',
+    },
+    {
+      id: 'd13c', entry: 'e2', label: 'δ¹³C of each source',
+      question: "Could carbon from this source pull the air's δ¹³C (−8‰) down?",
+      answers: { volcanoes: ['doesnt'], fires: ['fits'], fossil: ['fits'] },
+    },
+    {
+      id: 'd14c', entry: 'e2', label: 'Δ¹⁴C of each source',
+      question: "Could carbon from this source pull the air's Δ¹⁴C down?",
+      answers: { volcanoes: ['fits'], fires: ['doesnt'], fossil: ['fits'] },
+    },
+    {
+      id: 'rate', entry: 'e3', label: 'How fast CO₂ is rising',
+      question: 'Today’s rise is many times faster than anything in the ice-core record. Does a rise this sudden fit this source?',
+      answers: { volcanoes: ['doesnt', 'silent'], fires: ['doesnt', 'silent'], fossil: ['fits'] },
+    },
+    {
+      id: 'eruptions', entry: 'e4', label: 'Pinatubo and eruption rates',
+      question: 'Could this source produce as much CO₂ as fossil fuels do, given how much one big eruption releases and how often they happen?',
+      answers: { volcanoes: ['doesnt'], fires: ['silent'], fossil: ['silent', 'fits'] },
+    },
+  ] as BoardRow[],
+  prompt: 'New evidence recovered. Update the suspect board.',
+  closeButton: 'CLOSE THE CASE',
+  needsAll: 'Fill in every cell on the board to close the case.',
+  wrong: 'SOME VERDICTS DON’T MATCH THE EVIDENCE. CHECK THE OUTLINED CELLS.',
+};
+
 /* ---- the ending ------------------------------------------------------------
    A placeholder until the ending summary is written. It uses the questions
    from the intro, and fills in numbers from the student's own answers. */
@@ -363,7 +429,7 @@ export const ending = {
   file: 'CASE_FILE.LOG',
   title: 'Case closed?',
   color: 'tan' as MatColor,
-  lead: 'All four journal files are restored. Here is what they add up to.',
+  lead: 'All four journal files are restored, and every suspect has been judged against the evidence.',
   findings: [
     'δ¹³C in the atmosphere is {{e1_trend1}}, and so is Δ¹⁴C ({{e1_trend2}}).',
     'The only source that fits both isotope signals: {{e2_final_source}}.',
